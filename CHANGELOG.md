@@ -1,3 +1,7 @@
+# 0.2.8
+
+- Release-Prüfung: nur require-Ziele (.php) prüfen, Ordnerpfade vom Autoloader ignorieren
+
 # 0.2.7
 
 - Reiter Alle Bilder: alle Bilder aller Seiten mit Suche und Nachladen
