@@ -1,3 +1,21 @@
+# 0.2.7
+
+- Reiter Alle Bilder: alle Bilder aller Seiten mit Suche und Nachladen
+- Autoloader für classes/: Controller auch laden, wenn Routen aus dem API-Cache kommen
+- Popup: Feld location_name (Ortsname) beschreibbar
+- Tags im Popup als Chip-Eingabe (Enter/Komma fügt hinzu, × entfernt)
+- Popup: Schalter allow_exif/allow_gps, weitere Felder (Blende, Copyright, Kamera, Auflösung, Tags ...)
+- Overlay am .frame anhängen (ShadowRoot hat kein insertAdjacentHTML)
+- Metadaten-Popup als Overlay statt dialog, Fehler sichtbar; Seiten-Edit-Button entfernt
+- Seiten-Edit-Button öffnet die Admin-Seite, Metadaten-Popup separat benannt
+- Metadaten-Popup mit mehr Feldern, Datei-Infos (Größe, Maße, Datum), Kopier-Buttons
+- Seitenindex vor der Suche einschalten (API schaltet Seiten für API-Anfragen ab)
+- Ausführliche Diagnose im Log, wenn eine Seite nicht gefunden wird
+- Fehlermeldung nennt die gesuchte Route
+- Seitenliste wie im Admin: Titel, Pfad, Status, Seitensymbole lila
+- Seitenauflösung mit find(route, true): auch nicht veröffentlichte Seiten
+- Miller-Spalten: linke Spalte mit fester Breite, zweite Ebene sichtbar
+
 # 0.2.6
 
 - Ordner ohne eigene Seite (ancestor_only) nicht als Seite laden
