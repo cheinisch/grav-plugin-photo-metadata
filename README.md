@@ -19,8 +19,9 @@ Im Admin2 gibt es in der Sidebar den Punkt **Foto-Metadaten**. Er zeigt den Seit
 - Die YAML liegt als `<bild>.<ext>.meta.yaml` neben dem Bild. Beim Speichern prüft der Server, dass es gültiges YAML mit Schlüsseln ist.
 - Ein leeres Dokument löscht die Sidecar-Datei.
 - Geschrieben wird nur für Bilder, die zur gewählten Seite gehören.
-- Die Plugin-API hat drei Endpunkte unter `/photo-metadata/…`: `images` (GET) sowie `meta` (GET und PUT). Die Seitenliste kommt von der API-Route `/pages`. Rechte: `api.media.read` zum Lesen, `api.media.write` zum Schreiben.
-- Seiten ohne Bilder erscheinen im Baum ebenfalls. Auf ihnen steht dann „Keine Bilder auf dieser Seite.“
+- Die Plugin-API hat vier Endpunkte unter `/photo-metadata/…`: `images` (GET), `all-images` (GET, alle Bilder mit `q`, `offset`, `limit`) sowie `meta` (GET und PUT). Die Seitenliste kommt von der API-Route `/pages`. Rechte: `api.media.read` zum Lesen, `api.media.write` zum Schreiben.
+- Seiten ohne Bilder erscheinen im Baum ebenfalls.
+- Der Reiter **Alle Bilder** listet die Bilder aller Seiten, mit Suche und „Mehr laden“. Ein Klick öffnet dieselbe Detailansicht. Auf ihnen steht dann „Keine Bilder auf dieser Seite.“
 
 ## Geplante Funktionen
 

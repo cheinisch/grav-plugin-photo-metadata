@@ -40,6 +40,43 @@ class PhotoMetadataController extends AbstractApiController
         return ApiResponse::create($items);
     }
 
+    /** GET /photo-metadata/all-images?q=&offset=&limit= — alle Bilder aller Seiten (Medien). */
+    public function allImages(ServerRequestInterface $request): ResponseInterface
+    {
+        $this->requirePermission($request, 'api.media.read');
+
+        $params = $request->getQueryParams();
+        $q = mb_strtolower(trim((string) ($params['q'] ?? '')));
+        $offset = max(0, (int) ($params['offset'] ?? 0));
+        $limit = min(200, max(1, (int) ($params['limit'] ?? 120)));
+
+        $this->grav['pages']->enablePages();
+        $rows = [];
+        foreach ($this->grav['pages']->all() as $page) {
+            foreach ($page->media()->images() as $name => $medium) {
+                $haystack = mb_strtolower($page->route() . ' ' . $page->title() . ' ' . $name);
+                if ($q !== '' && !str_contains($haystack, $q)) {
+                    continue;
+                }
+                $rows[] = [
+                    'route'   => $page->route(),
+                    'title'   => $page->title(),
+                    'file'    => $name,
+                    'url'     => $medium->url(),
+                    'hasMeta' => is_file($this->sidecarPath($page, $name)),
+                ];
+            }
+        }
+        usort($rows, static fn (array $a, array $b): int => [$a['route'], $a['file']] <=> [$b['route'], $b['file']]);
+
+        return ApiResponse::create(
+            array_values(array_slice($rows, $offset, $limit)),
+            200,
+            [],
+            ['total' => count($rows), 'offset' => $offset, 'limit' => $limit]
+        );
+    }
+
     /** GET /photo-metadata/meta?route=…&file=… — Sidecar eines Bildes als Rohtext. */
     public function getMeta(ServerRequestInterface $request): ResponseInterface
     {

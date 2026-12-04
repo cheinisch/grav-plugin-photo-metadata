@@ -116,6 +116,10 @@ const STYLE = `
   .field textarea { min-height: 64px; resize: vertical; }
   .field textarea.mono { font: 12px/1.5 ui-monospace, monospace; min-height: 110px; }
   .dfoot { display: flex; justify-content: flex-end; gap: 8px; }
+  .tabs { display: flex; gap: 4px; }
+  .tab { background: none; border: 1px solid transparent; color: inherit; padding: 4px 10px; border-radius: var(--radius-sm, 6px);
+    cursor: pointer; font: inherit; font-size: 13px; opacity: .7; }
+  .tab.sel { opacity: 1; border-color: var(--border, #e4e4e7); background: var(--muted, #f4f4f5); }
   .switches { flex-direction: row; gap: 22px; font-size: 13px; color: var(--foreground, inherit); }
   .sw { display: flex; align-items: center; gap: 6px; }
   .tagbox { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; border: 1px solid var(--input, #e4e4e7);
@@ -224,11 +228,13 @@ class PhotoMetadataPage extends HTMLElement {
       roots: null, rootError: null,       // oberste Ebene (null = noch nicht geladen)
       nodes: new Map(),                   // route -> Knoten, für alle geladenen Seiten
       results: null,                      // Suchtreffer (null = keine Suche aktiv)
+      view: 'tree', all: { items: [], total: 0, q: '', loading: false },
       filter: '', path: [],               // path = Auswahl je Spalte
       route: null, images: [], file: null, draft: '', meta: null, msg: '', err: false,
     };
     this.searchTimer = null;
     this.loadToken = 0;
+    this.allToken = 0;
   }
 
   connectedCallback() {
@@ -237,7 +243,9 @@ class PhotoMetadataPage extends HTMLElement {
       <div class="frame">
         <div class="bar">
           <div class="crumbs" data-crumbs></div>
-          <input type="search" placeholder="Seite suchen…" data-filter style="width:220px;background:transparent;color:inherit;border:1px solid var(--input,#e4e4e7);border-radius:var(--radius-sm,6px);padding:5px 8px;font:inherit;font-size:13px">
+          <div style="display:flex;align-items:center;gap:10px">
+            <div class="tabs" data-tabs><button class="tab sel" data-view="tree">Seitenbaum</button><button class="tab" data-view="all">Alle Bilder</button></div>
+            <input type="search" placeholder="Seite suchen…" data-filter style="width:220px;background:transparent;color:inherit;border:1px solid var(--input,#e4e4e7);border-radius:var(--radius-sm,6px);padding:5px 8px;font:inherit;font-size:13px"></div>
         </div>
         <div class="body">
           <div class="left" data-pages></div>
@@ -252,7 +260,7 @@ class PhotoMetadataPage extends HTMLElement {
     root.querySelector('[data-filter]').addEventListener('input', (e) => {
       this.state.filter = e.target.value.trim();
       clearTimeout(this.searchTimer);
-      this.searchTimer = setTimeout(() => this.runSearch(), 300);
+      this.searchTimer = setTimeout(() => (this.state.view === 'all' ? this.loadAll(true) : this.runSearch()), 300);
     });
     root.querySelector('[data-pages]').addEventListener('click', (e) => {
       if (e.target.closest('[data-retry]')) return this.loadRoot();
@@ -260,7 +268,14 @@ class PhotoMetadataPage extends HTMLElement {
       if (!b) return;
       this.open(Number(b.dataset.level), b.dataset.route);
     });
+    root.querySelector('[data-tabs]').addEventListener('click', (e) => {
+      const t = e.target.closest('[data-view]');
+      if (t) this.setView(t.dataset.view);
+    });
     root.querySelector('[data-images]').addEventListener('click', (e) => {
+      if (e.target.closest('[data-more]')) return this.loadAll(false);
+      const all = e.target.closest('[data-allfile]');
+      if (all) return this.openAll(all.dataset.allroute, all.dataset.allfile);
       const b = e.target.closest('[data-file]');
       if (b) this.selectImage(b.dataset.file);
     });
@@ -415,6 +430,71 @@ class PhotoMetadataPage extends HTMLElement {
     box.innerHTML = `<div class="mcols">${html}</div>${none}`;
   }
 
+  setView(view) {
+    this.state.view = view;
+    this.shadowRoot.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('sel', b.dataset.view === view));
+    if (view === 'all') {
+      if (!this.state.all.items.length && !this.state.all.loading) this.loadAll(true);
+      else this.renderAll();
+    } else {
+      this.renderPages();
+      if (this.state.route) this.renderImages();
+      else this.shadowRoot.querySelector('[data-images]').innerHTML = '<div class="empty">Links eine Seite wählen.</div>';
+    }
+    this.renderCrumbs();
+  }
+
+  // Alle Bilder aller Seiten, seitenweise (120 je Abruf). reset = neue Suche.
+  async loadAll(reset) {
+    const a = this.state.all;
+    const token = reset ? ++this.allToken : this.allToken;
+    if (reset) {
+      a.items = [];
+      a.total = 0;
+      a.q = this.state.filter;
+    }
+    a.loading = true;
+    this.renderAll();
+    try {
+      const qs = new URLSearchParams({ q: a.q, offset: String(a.items.length), limit: '120' });
+      const json = await request('/photo-metadata/all-images?' + qs);
+      if (token !== this.allToken) return;
+      a.items = a.items.concat(Array.isArray(json.data) ? json.data : []);
+      a.total = json.meta?.total ?? a.items.length;
+    } catch (e) {
+      if (token === this.allToken) this.flash(e.message, true);
+    } finally {
+      if (token === this.allToken) {
+        a.loading = false;
+        this.renderAll();
+      }
+    }
+  }
+
+  renderAll() {
+    const a = this.state.all;
+    this.shadowRoot.querySelector('[data-pages]').innerHTML =
+      `<div class="pad muted">${a.total} Bild${a.total === 1 ? '' : 'er'}${a.q ? ` für „${esc(a.q)}“` : ''} in allen Seiten</div>`;
+    const grid = a.items.length
+      ? `<div class="thumbs">${a.items.map((i) => `
+          <button class="thumb ${i.route === this.state.route && i.file === this.state.file ? 'sel' : ''}" data-allroute="${esc(i.route)}" data-allfile="${esc(i.file)}" title="${esc(i.route)}">
+            <img src="${esc(i.url)}" alt="" loading="lazy"><span>${esc(i.file)}</span><span>${esc(i.route)}</span>
+          </button>`).join('')}</div>`
+      : (a.loading ? '<div class="empty">Lade Bilder…</div>' : '<div class="empty">Keine Bilder gefunden.</div>');
+    const more = a.items.length < a.total
+      ? `<div style="text-align:center;margin-top:12px"><button class="btn" data-more${a.loading ? ' disabled' : ''}>${a.loading ? 'Lade…' : 'Mehr laden'}</button></div>`
+      : '';
+    this.shadowRoot.querySelector('[data-images]').innerHTML = grid + more;
+  }
+
+  openAll(route, file) {
+    this.state.route = route;
+    this.state.file = null;
+    this.renderCrumbs();
+    this.renderAll();
+    this.selectImage(file);
+  }
+
   async selectPage(route) {
     const token = ++this.loadToken;
     const node = this.state.nodes.get(route);
@@ -442,6 +522,7 @@ class PhotoMetadataPage extends HTMLElement {
   }
 
   renderImages() {
+    if (this.state.view === 'all') return this.renderAll();
     const box = this.shadowRoot.querySelector('[data-images]');
     box.innerHTML = this.state.images.length
       ? `<div class="thumbs">${this.state.images.map((i) => `
