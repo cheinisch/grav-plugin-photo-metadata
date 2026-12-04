@@ -90,11 +90,11 @@ jobs:
           for d in classes admin-next css languages; do
             [ -d "$d" ] && cp -r "$d" "dist/$PKG/"
           done
-          # Prüfen: jede per require_once geladene Datei muss im Paket liegen.
+          # Prüfen: jede per require_once geladene Datei (.php) muss im Paket liegen. Ordnerpfade (Autoloader) zählen nicht.
           missing=0
           while IFS= read -r rel; do
             if [ ! -f "dist/$PKG/$rel" ]; then echo "FEHLT im Paket: $rel"; missing=1; fi
-          done < <(grep -rhoE "__DIR__ \. '[^']+'" --include='*.php' . | sed -E "s/__DIR__ \. '([^']+)'/\1/" | sed 's#^/##' | sort -u)
+          done < <(grep -rhoE "__DIR__ \. '[^']+\.php'" --include='*.php' . | sed -E "s/__DIR__ \. '([^']+)'/\1/" | sed 's#^/##' | sort -u)
           [ "$missing" -eq 0 ] || exit 1
           (cd dist && zip -qr "../${PKG}-${NEW_VERSION}.zip" "$PKG")
           unzip -l "${PKG}-${NEW_VERSION}.zip"
